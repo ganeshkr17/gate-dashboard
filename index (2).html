@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gate No. 1 — Visitor Flow Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@300;400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f0f4f8;
+    --panel: #ffffff;
+    --border: #e2e8f0;
+    --border2: #cbd5e1;
+    --text: #1e293b;
+    --muted: #64748b;
+    --accent: #3b82f6;
+    --accent2: #06b6d4;
+    --high: #3b82f6;
+    --low: #10b981;
+    --child: #f59e0b;
+    --teen: #10b981;
+    --adult: #3b82f6;
+    --senior: #8b5cf6;
+    --male: #3b82f6;
+    --female: #ec4899;
+    --shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.04);
+    --shadow-lg: 0 4px 16px rgba(0,0,0,0.10);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Sora',sans-serif; background:var(--bg); color:var(--text); overflow-x:hidden; min-height:100vh; }
+
+  /* HEADER */
+  header {
+    background: linear-gradient(135deg, #1e40af 0%, #1d4ed8 40%, #2563eb 100%);
+    padding:26px 40px 22px;
+    display:flex; justify-content:space-between; align-items:flex-end;
+    position:relative; overflow:hidden;
+  }
+  header::before {
+    content:''; position:absolute; top:-80px; right:-80px;
+    width:280px; height:280px;
+    background:radial-gradient(circle,rgba(255,255,255,0.10) 0%,transparent 70%);
+    pointer-events:none;
+  }
+  header::after {
+    content:''; position:absolute; bottom:-40px; left:200px;
+    width:180px; height:180px;
+    background:radial-gradient(circle,rgba(255,255,255,0.06) 0%,transparent 70%);
+    pointer-events:none;
+  }
+  .header-left h1 { font-family:'Space Mono',monospace; font-size:1.5rem; font-weight:700; color:#fff; letter-spacing:-0.5px; }
+  .header-left h1 span { color:#bfdbfe; }
+  .header-left p { font-size:0.72rem; color:rgba(255,255,255,0.65); margin-top:5px; letter-spacing:2px; text-transform:uppercase; }
+  .header-right { font-family:'Space Mono',monospace; font-size:0.72rem; color:rgba(255,255,255,0.6); text-align:right; }
+  .header-right strong { color:#fff; font-size:1.1rem; display:block; margin-bottom:2px; }
+
+  /* TABS */
+  .tab-bar {
+    display:flex; gap:0; padding:0 40px;
+    background:#fff; border-bottom:2px solid var(--border);
+    overflow-x:auto; box-shadow:0 2px 8px rgba(0,0,0,0.06);
+  }
+  .tab-btn {
+    padding:13px 22px; font-size:0.72rem; font-family:'Space Mono',monospace;
+    text-transform:uppercase; letter-spacing:1.5px; color:var(--muted);
+    background:none; border:none; border-bottom:2px solid transparent;
+    cursor:pointer; white-space:nowrap; transition:all .2s; margin-bottom:-2px;
+  }
+  .tab-btn:hover { color:var(--accent); }
+  .tab-btn.active { color:var(--accent); border-bottom-color:var(--accent); font-weight:700; }
+
+  /* CONTROLS */
+  .controls {
+    display:flex; gap:10px; padding:12px 40px;
+    background:#fff; border-bottom:1px solid var(--border);
+    flex-wrap:wrap; align-items:center;
+  }
+  .controls label { font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; font-weight:600; }
+  .controls select {
+    background:#f8fafc; border:1.5px solid var(--border2); color:var(--text);
+    font-family:'Sora',sans-serif; font-size:0.8rem; padding:5px 13px;
+    border-radius:8px; cursor:pointer; outline:none; transition:all .2s;
+  }
+  .controls select:hover,.controls select:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(59,130,246,0.12); }
+  .controls button {
+    background:#f1f5f9; border:1.5px solid var(--border2); color:var(--muted);
+    font-family:'Sora',sans-serif; font-size:0.8rem; padding:5px 14px;
+    border-radius:8px; cursor:pointer; outline:none; transition:all .2s; font-weight:500;
+  }
+  .controls button.active { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:600; }
+  .controls button:hover:not(.active) { border-color:var(--accent); color:var(--accent); }
+  .controls .sep { width:1px; height:26px; background:var(--border); margin:0 4px; }
+
+  /* SECTION */
+  .section { display:none; padding:22px 40px 36px; }
+  .section.active { display:block; }
+
+  /* KPI CARDS */
+  .kpi-row { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:20px; }
+  .kpi-card {
+    background:var(--panel); border-radius:14px; padding:18px 18px 14px;
+    box-shadow:var(--shadow); border-left:4px solid var(--c, var(--accent));
+    transition:box-shadow .25s, transform .2s;
+  }
+  .kpi-card:hover { box-shadow:var(--shadow-lg); transform:translateY(-1px); }
+  .kpi-label { font-size:0.66rem; color:var(--muted); text-transform:uppercase; letter-spacing:1.5px; margin-bottom:8px; font-weight:600; }
+  .kpi-value { font-family:'Space Mono',monospace; font-size:1.9rem; font-weight:700; color:var(--c, var(--accent)); line-height:1; }
+  .kpi-sub { font-size:0.68rem; color:var(--muted); margin-top:7px; }
+
+  /* CHART GRIDS */
+  .grid-2  { display:grid; grid-template-columns:1fr 1fr;    gap:16px; margin-bottom:16px; }
+  .grid-3  { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-bottom:16px; }
+  .grid-4  { display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:14px; margin-bottom:16px; }
+  .grid-21 { display:grid; grid-template-columns:2fr 1fr;    gap:16px; margin-bottom:16px; }
+
+  .card {
+    background:var(--panel); border-radius:14px; padding:18px;
+    box-shadow:var(--shadow); border:1px solid var(--border);
+  }
+  .card-title {
+    font-size:0.66rem; font-family:'Space Mono',monospace;
+    text-transform:uppercase; letter-spacing:2px; color:var(--muted);
+    margin-bottom:14px; display:flex; align-items:center; gap:8px; font-weight:700;
+  }
+  .card-title .dot { width:7px; height:7px; border-radius:50%; background:var(--c, var(--accent)); flex-shrink:0; }
+
+  /* AGE STAT */
+  .age-stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .age-stat { border-radius:10px; padding:12px 14px; border:1.5px solid; }
+  .age-stat-label { font-size:0.65rem; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px; font-weight:600; }
+  .age-stat-val { font-family:'Space Mono',monospace; font-size:1.3rem; font-weight:700; }
+  .age-stat-pct { font-size:0.68rem; margin-top:4px; opacity:.65; }
+  .age-child  { background:#fffbeb; color:#d97706; border-color:#fde68a; }
+  .age-teen   { background:#ecfdf5; color:#059669; border-color:#a7f3d0; }
+  .age-adult  { background:#eff6ff; color:#2563eb; border-color:#bfdbfe; }
+  .age-senior { background:#f5f3ff; color:#7c3aed; border-color:#ddd6fe; }
+
+  /* GENDER METER */
+  .gender-meter { margin:10px 0; }
+  .gender-bar-track { height:14px; border-radius:7px; background:#f1f5f9; overflow:hidden; display:flex; box-shadow:inset 0 1px 3px rgba(0,0,0,0.08); }
+  .gender-bar-m { height:100%; background:linear-gradient(90deg,#3b82f6,#60a5fa); transition:width .8s ease; }
+  .gender-bar-f { height:100%; background:linear-gradient(90deg,#ec4899,#f472b6); transition:width .8s ease; }
+  .gender-labels { display:flex; justify-content:space-between; margin-top:10px; font-size:0.74rem; font-weight:600; }
+  .gender-m { color:#2563eb; font-family:'Space Mono',monospace; }
+  .gender-f { color:#db2777; font-family:'Space Mono',monospace; }
+
+  /* PYRAMID */
+  .pyramid { display:flex; flex-direction:column; gap:10px; padding:6px 0; }
+  .pyramid-row { display:flex; align-items:center; gap:8px; }
+  .pyramid-label { width:52px; font-size:0.68rem; color:var(--muted); text-align:right; flex-shrink:0; font-family:'Space Mono',monospace; font-weight:700; }
+  .pyramid-track { flex:1; height:26px; display:flex; }
+  .pyramid-left  { height:100%; border-radius:5px 0 0 5px; background:rgba(59,130,246,0.3); border:1px solid rgba(59,130,246,0.4); display:flex; align-items:center; justify-content:flex-end; padding-right:6px; font-size:0.62rem; color:#2563eb; font-family:'Space Mono',monospace; font-weight:700; transition:width .6s; }
+  .pyramid-right { height:100%; border-radius:0 5px 5px 0; background:rgba(236,72,153,0.25); border:1px solid rgba(236,72,153,0.35); display:flex; align-items:center; padding-left:6px; font-size:0.62rem; color:#be185d; font-family:'Space Mono',monospace; font-weight:700; transition:width .6s; }
+  .pyramid-center { width:2px; background:var(--border2); flex-shrink:0; }
+
+  /* SECTION DIVIDER */
+  .sec-divider { display:flex; align-items:center; gap:12px; margin:22px 0 14px; }
+  .sec-divider span { font-family:'Space Mono',monospace; font-size:0.65rem; text-transform:uppercase; letter-spacing:2px; color:var(--muted); white-space:nowrap; font-weight:700; background:var(--bg); padding:0 8px; }
+  .sec-divider::before,.sec-divider::after { content:''; flex:1; height:1px; background:var(--border2); }
+
+  /* BADGE */
+  .badge { display:inline-block; padding:2px 10px; border-radius:20px; font-size:0.65rem; font-weight:700; font-family:'Space Mono',monospace; }
+  .badge-high { background:#dbeafe; color:#1d4ed8; border:1px solid #bfdbfe; }
+  .badge-low  { background:#d1fae5; color:#065f46; border:1px solid #a7f3d0; }
+
+  /* CHIP */
+  .chip { display:inline-block; padding:2px 10px; border-radius:10px; font-size:0.66rem; font-family:'Space Mono',monospace; font-weight:700; }
+
+  /* FLOW BAR */
+  .flow-bar { height:4px; background:#f1f5f9; border-radius:3px; margin-top:4px; overflow:hidden; }
+  .flow-fill { height:100%; border-radius:3px; }
+
+  /* TABLE */
+  .table-wrap { background:var(--panel); border:1px solid var(--border); border-radius:14px; overflow:auto; box-shadow:var(--shadow); }
+  table { width:100%; border-collapse:collapse; font-size:0.78rem; }
+  thead tr { background:#f8fafc; }
+  th { padding:11px 12px; text-align:left; font-family:'Space Mono',monospace; font-size:0.6rem; text-transform:uppercase; letter-spacing:1.5px; color:var(--muted); border-bottom:2px solid var(--border); white-space:nowrap; font-weight:700; }
+  td { padding:9px 12px; border-bottom:1px solid var(--border); color:var(--text); }
+  tr:last-child td { border-bottom:none; }
+  tr:hover td { background:#f8fafc; }
+
+  /* MINI TABLE */
+  .mini-table { width:100%; border-collapse:collapse; font-size:0.76rem; }
+  .mini-table th { padding:9px 11px; text-align:left; font-family:'Space Mono',monospace; font-size:0.6rem; text-transform:uppercase; letter-spacing:1px; color:var(--muted); border-bottom:2px solid var(--border); font-weight:700; }
+  .mini-table td { padding:9px 11px; border-bottom:1px solid var(--border); }
+  .mini-table tr:last-child td { border-bottom:none; }
+  .mini-table tr:hover td { background:#f8fafc; }
+
+  @media(max-width:1100px){ .kpi-row{grid-template-columns:repeat(3,1fr);} .grid-3{grid-template-columns:1fr 1fr;} .grid-4{grid-template-columns:1fr 1fr;} }
+  @media(max-width:720px){ .section{padding:14px 14px 24px;} .tab-bar,.controls{padding-left:14px;padding-right:14px;} header{padding:18px 14px;} .kpi-row{grid-template-columns:1fr 1fr;} .grid-2,.grid-21{grid-template-columns:1fr;} .grid-3,.grid-4{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>GATE <span>NO.1</span> — VISITOR ANALYTICS</h1>
+    <p>Internship Project &nbsp;|&nbsp; December 2025 &nbsp;|&nbsp; Gate Flow Intelligence</p>
+  </div>
+  <div class="header-right">
+    <strong id="grandTotal">—</strong>
+    Total Visitors (All Days)
+  </div>
+</header>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="showTab('overview',this)">Overview</button>
+  <button class="tab-btn" onclick="showTab('age',this)">Age Analysis</button>
+  <button class="tab-btn" onclick="showTab('gender',this)">Gender Analysis</button>
+  <button class="tab-btn" onclick="showTab('flow',this)">Flow & Time</button>
+  <button class="tab-btn" onclick="showTab('data',this)">Raw Data</button>
+</div>
+
+<div class="controls">
+  <label>Date</label>
+  <select id="dateFilter" onchange="updateAll()">
+    <option value="all">All Dates</option>
+  </select>
+  <div class="sep"></div>
+  <label>Chart</label>
+  <button id="btn-bar" class="active" onclick="setChartType('bar',this)">Bar</button>
+  <button id="btn-line" onclick="setChartType('line',this)">Line</button>
+</div>
+
+<!-- OVERVIEW -->
+<div id="tab-overview" class="section active">
+  <div class="kpi-row">
+    <div class="kpi-card" style="--c:#2563eb"><div class="kpi-label">Total Visitors</div><div class="kpi-value" id="kpi-total">—</div><div class="kpi-sub" id="kpi-total-sub">—</div></div>
+    <div class="kpi-card" style="--c:#059669"><div class="kpi-label">Peak Day</div><div class="kpi-value" id="kpi-peak">—</div><div class="kpi-sub" id="kpi-peak-sub">—</div></div>
+    <div class="kpi-card" style="--c:#d97706"><div class="kpi-label">Avg / Day</div><div class="kpi-value" id="kpi-avg">—</div><div class="kpi-sub" id="kpi-avg-sub">—</div></div>
+    <div class="kpi-card" style="--c:#dc2626"><div class="kpi-label">High Flow %</div><div class="kpi-value" id="kpi-high">—</div><div class="kpi-sub" id="kpi-high-sub">—</div></div>
+    <div class="kpi-card" style="--c:#7c3aed"><div class="kpi-label">Peak Slot</div><div class="kpi-value" id="kpi-slot">—</div><div class="kpi-sub" id="kpi-slot-sub">—</div></div>
+  </div>
+  <div class="grid-21">
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#2563eb"></div>Daily Total Visitors</div><canvas id="c-daily" height="160"></canvas></div>
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#d97706"></div>Flow Distribution</div><canvas id="c-flow-pie" height="160"></canvas></div>
+  </div>
+  <div class="grid-3">
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#d97706"></div>Age Group Split</div><canvas id="c-age-pie" height="180"></canvas></div>
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#2563eb"></div>Male vs Female</div><canvas id="c-gender-bar" height="180"></canvas></div>
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#7c3aed"></div>Visitors by Time Slot</div><canvas id="c-slot" height="180"></canvas></div>
+  </div>
+</div>
+
+<!-- AGE ANALYSIS -->
+<div id="tab-age" class="section">
+  <div class="grid-4">
+    <div class="kpi-card" style="--c:#d97706"><div class="kpi-label">Children</div><div class="kpi-value" id="age-child-total">—</div><div class="kpi-sub" id="age-child-pct">—</div></div>
+    <div class="kpi-card" style="--c:#059669"><div class="kpi-label">Teens</div><div class="kpi-value" id="age-teen-total">—</div><div class="kpi-sub" id="age-teen-pct">—</div></div>
+    <div class="kpi-card" style="--c:#2563eb"><div class="kpi-label">Adults</div><div class="kpi-value" id="age-adult-total">—</div><div class="kpi-sub" id="age-adult-pct">—</div></div>
+    <div class="kpi-card" style="--c:#7c3aed"><div class="kpi-label">Seniors</div><div class="kpi-value" id="age-senior-total">—</div><div class="kpi-sub" id="age-senior-pct">—</div></div>
+  </div>
+
+  <div class="sec-divider"><span>Age Group Trends</span></div>
+  <div class="grid-2">
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#d97706"></div>Age Groups — Daily Trend</div><canvas id="c-age-trend" height="200"></canvas></div>
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#7c3aed"></div>Age Group % per Day (Stacked)</div><canvas id="c-age-stacked" height="200"></canvas></div>
+  </div>
+  <div class="grid-21">
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#2563eb"></div>Age Group by Time Slot</div><canvas id="c-age-slot" height="180"></canvas></div>
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#d97706"></div>Overall Age Distribution</div><canvas id="c-age-donut" height="180"></canvas></div>
+  </div>
+
+  <div class="sec-divider"><span>Day-wise Age Breakdown</span></div>
+  <div class="card">
+    <div class="card-title"><div class="dot" style="--c:#059669"></div>Visitors by Age Group per Day</div>
+    <div style="overflow-x:auto">
+      <table class="mini-table">
+        <thead><tr><th>Date</th><th style="color:#d97706">Child</th><th style="color:#059669">Teen</th><th style="color:#2563eb">Adult</th><th style="color:#7c3aed">Senior</th><th>Total</th><th>Top Group</th></tr></thead>
+        <tbody id="age-day-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- GENDER ANALYSIS -->
+<div id="tab-gender" class="section">
+  <div class="grid-4">
+    <div class="kpi-card" style="--c:#2563eb"><div class="kpi-label">Total Male</div><div class="kpi-value" id="gen-male-total">—</div><div class="kpi-sub" id="gen-male-pct">—</div></div>
+    <div class="kpi-card" style="--c:#db2777"><div class="kpi-label">Total Female</div><div class="kpi-value" id="gen-female-total">—</div><div class="kpi-sub" id="gen-female-pct">—</div></div>
+    <div class="kpi-card" style="--c:#2563eb"><div class="kpi-label">Peak Male Day</div><div class="kpi-value" id="gen-peak-m">—</div><div class="kpi-sub" id="gen-peak-m-sub">—</div></div>
+    <div class="kpi-card" style="--c:#db2777"><div class="kpi-label">Peak Female Day</div><div class="kpi-value" id="gen-peak-f">—</div><div class="kpi-sub" id="gen-peak-f-sub">—</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title"><div class="dot" style="--c:#2563eb"></div>Overall Male / Female Split</div>
+    <div class="gender-meter">
+      <div class="gender-bar-track">
+        <div class="gender-bar-m" id="gen-bar-m" style="width:50%"></div>
+        <div class="gender-bar-f" id="gen-bar-f" style="width:50%"></div>
+      </div>
+      <div class="gender-labels">
+        <span class="gender-m">♂ Male — <span id="gen-m-label">—</span></span>
+        <span style="font-size:0.68rem;color:var(--muted);font-weight:600" id="gen-ratio-label">—</span>
+        <span class="gender-f"><span id="gen-f-label">—</span> — Female ♀</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#2563eb"></div>Male vs Female — Daily</div><canvas id="c-gender-daily" height="200"></canvas></div>
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#db2777"></div>Gender Split per Time Slot</div><canvas id="c-gender-slot" height="200"></canvas></div>
+  </div>
+
+  <div class="sec-divider"><span>Age × Gender Deep Dive</span></div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><div class="dot" style="--c:#7c3aed"></div>Population Pyramid (Age × Gender)</div>
+      <div style="display:flex;justify-content:space-between;font-size:0.65rem;font-family:'Space Mono',monospace;font-weight:700;margin-bottom:6px;color:var(--muted)">
+        <span style="color:#2563eb">← MALE</span><span style="color:#db2777">FEMALE →</span>
+      </div>
+      <div class="pyramid" id="pyramid"></div>
+    </div>
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#d97706"></div>Gender within Each Age Group</div><canvas id="c-age-gender" height="220"></canvas></div>
+  </div>
+
+  <div class="sec-divider"><span>Day-wise Gender Breakdown</span></div>
+  <div class="card">
+    <div class="card-title"><div class="dot" style="--c:#059669"></div>Male & Female per Day</div>
+    <div style="overflow-x:auto">
+      <table class="mini-table">
+        <thead><tr><th>Date</th><th style="color:#2563eb">Male</th><th style="color:#db2777">Female</th><th>Total</th><th style="color:#2563eb">Male %</th><th style="color:#db2777">Female %</th><th>Dominant</th></tr></thead>
+        <tbody id="gender-day-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- FLOW & TIME -->
+<div id="tab-flow" class="section">
+  <div class="grid-3" style="margin-bottom:16px">
+    <div class="kpi-card" style="--c:#2563eb"><div class="kpi-label">HIGH Flow Slots</div><div class="kpi-value" id="flow-high-count">—</div><div class="kpi-sub" id="flow-high-sub">—</div></div>
+    <div class="kpi-card" style="--c:#059669"><div class="kpi-label">LOW Flow Slots</div><div class="kpi-value" id="flow-low-count">—</div><div class="kpi-sub" id="flow-low-sub">—</div></div>
+    <div class="kpi-card" style="--c:#d97706"><div class="kpi-label">Busiest Single Slot</div><div class="kpi-value" id="flow-peak-slot">—</div><div class="kpi-sub" id="flow-peak-slot-sub">—</div></div>
+  </div>
+  <div class="grid-2">
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#d97706"></div>Avg Visitors per Time Slot</div><canvas id="c-hourly" height="200"></canvas></div>
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#2563eb"></div>Slot Totals (Selected View)</div><canvas id="c-slot2" height="200"></canvas></div>
+  </div>
+  <div class="grid-21">
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#7c3aed"></div>HIGH vs LOW Visitors per Day</div><canvas id="c-flow-daily" height="200"></canvas></div>
+    <div class="card"><div class="card-title"><div class="dot" style="--c:#dc2626"></div>HIGH vs LOW by Time Slot</div><canvas id="c-flow-slot" height="200"></canvas></div>
+  </div>
+</div>
+
+<!-- RAW DATA -->
+<div id="tab-data" class="section">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th><th>Time Slot</th>
+          <th style="color:#d97706">Child M</th><th style="color:#d97706">Child F</th>
+          <th style="color:#059669">Teen M</th><th style="color:#059669">Teen F</th>
+          <th style="color:#2563eb">Adult M</th><th style="color:#2563eb">Adult F</th>
+          <th style="color:#7c3aed">Senior M</th><th style="color:#7c3aed">Senior F</th>
+          <th>Total</th><th>Flow</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const RAW = [{"date":"2025-12-03","gate":1,"time_slot":"10:00- 10:29 A.M","child_m":30,"child_f":37,"teen_m":53,"teen_f":59,"adult_m":118,"adult_f":61,"senior_m":5,"senior_f":7,"total":370,"flow":"LOW"},{"date":"2025-12-03","gate":1,"time_slot":"10:30- 10:59 A.M","child_m":477,"child_f":22,"teen_m":80,"teen_f":73,"adult_m":102,"adult_f":62,"senior_m":4,"senior_f":4,"total":824,"flow":"HIGH"},{"date":"2025-12-03","gate":1,"time_slot":"11:00- 11:29 A.M","child_m":56,"child_f":53,"teen_m":65,"teen_f":69,"adult_m":184,"adult_f":115,"senior_m":7,"senior_f":5,"total":554,"flow":"HIGH"},{"date":"2025-12-03","gate":1,"time_slot":"11:30- 11:59 A.M","child_m":71,"child_f":65,"teen_m":32,"teen_f":18,"adult_m":95,"adult_f":72,"senior_m":4,"senior_f":10,"total":367,"flow":"LOW"},{"date":"2025-12-03","gate":1,"time_slot":"12:30- 12:59 P.M","child_m":56,"child_f":54,"teen_m":72,"teen_f":47,"adult_m":82,"adult_f":65,"senior_m":5,"senior_f":14,"total":395,"flow":"LOW"},{"date":"2025-12-03","gate":1,"time_slot":"1:00- 1:29 P.M","child_m":26,"child_f":30,"teen_m":30,"teen_f":18,"adult_m":93,"adult_f":77,"senior_m":12,"senior_f":16,"total":302,"flow":"LOW"},{"date":"2025-12-03","gate":1,"time_slot":"1:30-1:59 P.M","child_m":142,"child_f":86,"teen_m":25,"teen_f":18,"adult_m":94,"adult_f":71,"senior_m":10,"senior_f":11,"total":457,"flow":"LOW"},{"date":"2025-12-03","gate":1,"time_slot":"2:00- 2:29 P.M","child_m":52,"child_f":47,"teen_m":45,"teen_f":54,"adult_m":186,"adult_f":111,"senior_m":19,"senior_f":12,"total":526,"flow":"HIGH"},{"date":"2025-12-04","gate":1,"time_slot":"10:00-10:29 A.M","child_m":8,"child_f":4,"teen_m":15,"teen_f":72,"adult_m":35,"adult_f":13,"senior_m":4,"senior_f":4,"total":155,"flow":"LOW"},{"date":"2025-12-04","gate":1,"time_slot":"10:30-10:59 A.M","child_m":70,"child_f":42,"teen_m":19,"teen_f":30,"adult_m":154,"adult_f":113,"senior_m":7,"senior_f":9,"total":444,"flow":"LOW"},{"date":"2025-12-04","gate":1,"time_slot":"11:00- 11:29 A.M","child_m":60,"child_f":51,"teen_m":15,"teen_f":34,"adult_m":230,"adult_f":176,"senior_m":16,"senior_f":10,"total":592,"flow":"HIGH"},{"date":"2025-12-04","gate":1,"time_slot":"11:30-11:59 A.M","child_m":39,"child_f":31,"teen_m":60,"teen_f":59,"adult_m":227,"adult_f":138,"senior_m":12,"senior_f":7,"total":573,"flow":"HIGH"},{"date":"2025-12-04","gate":1,"time_slot":"12:30- 12:59 P.M","child_m":47,"child_f":32,"teen_m":34,"teen_f":31,"adult_m":151,"adult_f":131,"senior_m":10,"senior_f":5,"total":441,"flow":"LOW"},{"date":"2025-12-04","gate":1,"time_slot":"1:00- 1:29 P.M","child_m":64,"child_f":33,"teen_m":28,"teen_f":270,"adult_m":115,"adult_f":126,"senior_m":12,"senior_f":12,"total":660,"flow":"HIGH"},{"date":"2025-12-04","gate":1,"time_slot":"1:30- 1:59 P.M","child_m":115,"child_f":79,"teen_m":35,"teen_f":47,"adult_m":256,"adult_f":161,"senior_m":11,"senior_f":18,"total":722,"flow":"HIGH"},{"date":"2025-12-04","gate":1,"time_slot":"2:00- 2:29 P.M","child_m":51,"child_f":46,"teen_m":26,"teen_f":76,"adult_m":260,"adult_f":158,"senior_m":14,"senior_f":13,"total":644,"flow":"HIGH"},{"date":"2025-12-05","gate":1,"time_slot":"10:00-10:29 A.M","child_m":27,"child_f":27,"teen_m":27,"teen_f":27,"adult_m":27,"adult_f":27,"senior_m":27,"senior_f":27,"total":216,"flow":"LOW"},{"date":"2025-12-05","gate":1,"time_slot":"10:30-10:59 A.M","child_m":120,"child_f":92,"teen_m":47,"teen_f":22,"adult_m":137,"adult_f":91,"senior_m":7,"senior_f":11,"total":527,"flow":"HIGH"},{"date":"2025-12-05","gate":1,"time_slot":"11:00- 11:29 A.M","child_m":66,"child_f":61,"teen_m":47,"teen_f":48,"adult_m":187,"adult_f":119,"senior_m":17,"senior_f":9,"total":554,"flow":"HIGH"},{"date":"2025-12-05","gate":1,"time_slot":"11:30-11:59 A.M","child_m":167,"child_f":114,"teen_m":34,"teen_f":54,"adult_m":231,"adult_f":156,"senior_m":21,"senior_f":21,"total":798,"flow":"HIGH"},{"date":"2025-12-05","gate":1,"time_slot":"12:30- 12:59 P.M","child_m":197,"child_f":166,"teen_m":149,"teen_f":115,"adult_m":471,"adult_f":320,"senior_m":27,"senior_f":26,"total":1471,"flow":"HIGH"},{"date":"2025-12-05","gate":1,"time_slot":"1:00- 1:29 P.M","child_m":331,"child_f":258,"teen_m":176,"teen_f":168,"adult_m":605,"adult_f":397,"senior_m":30,"senior_f":36,"total":2001,"flow":"HIGH"},{"date":"2025-12-05","gate":1,"time_slot":"1:30- 1:59 P.M","child_m":337,"child_f":272,"teen_m":182,"teen_f":184,"adult_m":665,"adult_f":440,"senior_m":40,"senior_f":43,"total":2163,"flow":"HIGH"},{"date":"2025-12-05","gate":1,"time_slot":"2:00- 2:29 P.M","child_m":316,"child_f":280,"teen_m":246,"teen_f":258,"adult_m":656,"adult_f":415,"senior_m":57,"senior_f":47,"total":2275,"flow":"HIGH"},{"date":"2025-12-06","gate":1,"time_slot":"10:00-10:29 A.M","child_m":68,"child_f":48,"teen_m":37,"teen_f":51,"adult_m":164,"adult_f":104,"senior_m":9,"senior_f":13,"total":494,"flow":"LOW"},{"date":"2025-12-06","gate":1,"time_slot":"10:30-10:59 A.M","child_m":108,"child_f":72,"teen_m":72,"teen_f":91,"adult_m":275,"adult_f":208,"senior_m":14,"senior_f":16,"total":856,"flow":"HIGH"},{"date":"2025-12-06","gate":1,"time_slot":"11:00- 11:29 A.M","child_m":101,"child_f":82,"teen_m":90,"teen_f":108,"adult_m":302,"adult_f":182,"senior_m":16,"senior_f":10,"total":891,"flow":"HIGH"},{"date":"2025-12-06","gate":1,"time_slot":"11:30-11:59 A.M","child_m":104,"child_f":78,"teen_m":81,"teen_f":73,"adult_m":301,"adult_f":195,"senior_m":18,"senior_f":15,"total":865,"flow":"HIGH"},{"date":"2025-12-06","gate":1,"time_slot":"12:30- 12:59 P.M","child_m":182,"child_f":139,"teen_m":126,"teen_f":117,"adult_m":445,"adult_f":280,"senior_m":29,"senior_f":26,"total":1344,"flow":"HIGH"},{"date":"2025-12-06","gate":1,"time_slot":"1:00- 1:29 P.M","child_m":205,"child_f":169,"teen_m":132,"teen_f":110,"adult_m":419,"adult_f":293,"senior_m":21,"senior_f":18,"total":1367,"flow":"HIGH"},{"date":"2025-12-06","gate":1,"time_slot":"1:30- 1:59 P.M","child_m":228,"child_f":165,"teen_m":148,"teen_f":115,"adult_m":440,"adult_f":289,"senior_m":30,"senior_f":26,"total":1441,"flow":"HIGH"},{"date":"2025-12-06","gate":1,"time_slot":"2:00- 2:29 P.M","child_m":209,"child_f":143,"teen_m":127,"teen_f":129,"adult_m":382,"adult_f":259,"senior_m":26,"senior_f":27,"total":1302,"flow":"HIGH"},{"date":"2025-12-07","gate":1,"time_slot":"10:00- 10:29 A.M","child_m":88,"child_f":72,"teen_m":36,"teen_f":51,"adult_m":206,"adult_f":157,"senior_m":14,"senior_f":7,"total":631,"flow":"HIGH"},{"date":"2025-12-07","gate":1,"time_slot":"10:30- 10:59 A.M","child_m":136,"child_f":108,"teen_m":91,"teen_f":96,"adult_m":335,"adult_f":231,"senior_m":22,"senior_f":16,"total":1035,"flow":"HIGH"},{"date":"2025-12-07","gate":1,"time_slot":"11:00- 11:29 A.M","child_m":238,"child_f":163,"teen_m":92,"teen_f":140,"adult_m":458,"adult_f":290,"senior_m":27,"senior_f":22,"total":1430,"flow":"HIGH"},{"date":"2025-12-07","gate":1,"time_slot":"11:30- 11:59 A.M","child_m":253,"child_f":192,"teen_m":114,"teen_f":185,"adult_m":497,"adult_f":312,"senior_m":30,"senior_f":21,"total":1604,"flow":"HIGH"},{"date":"2025-12-07","gate":1,"time_slot":"12:30- 12:59 P.M","child_m":253,"child_f":191,"teen_m":148,"teen_f":136,"adult_m":519,"adult_f":350,"senior_m":27,"senior_f":22,"total":1646,"flow":"HIGH"},{"date":"2025-12-07","gate":1,"time_slot":"1:00- 1:29 P.M","child_m":392,"child_f":298,"teen_m":209,"teen_f":231,"adult_m":651,"adult_f":448,"senior_m":41,"senior_f":39,"total":2309,"flow":"HIGH"},{"date":"2025-12-07","gate":1,"time_slot":"1:30- 1:59 P.M","child_m":376,"child_f":291,"teen_m":226,"teen_f":242,"adult_m":652,"adult_f":487,"senior_m":42,"senior_f":41,"total":2357,"flow":"HIGH"},{"date":"2025-12-07","gate":1,"time_slot":"2:00- 2:29 P.M","child_m":391,"child_f":278,"teen_m":224,"teen_f":218,"adult_m":619,"adult_f":434,"senior_m":36,"senior_f":30,"total":2230,"flow":"HIGH"},{"date":"2025-12-09","gate":1,"time_slot":"10:00- 10:29 A.M","child_m":52,"child_f":47,"teen_m":28,"teen_f":47,"adult_m":149,"adult_f":100,"senior_m":10,"senior_f":5,"total":438,"flow":"LOW"},{"date":"2025-12-09","gate":1,"time_slot":"10:30- 10:59 A.M","child_m":94,"child_f":80,"teen_m":52,"teen_f":67,"adult_m":193,"adult_f":130,"senior_m":13,"senior_f":9,"total":638,"flow":"HIGH"},{"date":"2025-12-09","gate":1,"time_slot":"11:00- 11:29 A.M","child_m":103,"child_f":88,"teen_m":55,"teen_f":72,"adult_m":217,"adult_f":148,"senior_m":14,"senior_f":11,"total":708,"flow":"HIGH"},{"date":"2025-12-09","gate":1,"time_slot":"11:30- 11:59 A.M","child_m":89,"child_f":74,"teen_m":50,"teen_f":66,"adult_m":197,"adult_f":130,"senior_m":11,"senior_f":10,"total":627,"flow":"HIGH"},{"date":"2025-12-09","gate":1,"time_slot":"12:30- 12:59 P.M","child_m":64,"child_f":57,"teen_m":73,"teen_f":49,"adult_m":209,"adult_f":138,"senior_m":7,"senior_f":13,"total":610,"flow":"HIGH"},{"date":"2025-12-09","gate":1,"time_slot":"1:00- 1:29 P.M","child_m":80,"child_f":59,"teen_m":83,"teen_f":62,"adult_m":236,"adult_f":156,"senior_m":11,"senior_f":12,"total":699,"flow":"HIGH"},{"date":"2025-12-09","gate":1,"time_slot":"1:30- 1:59 P.M","child_m":87,"child_f":68,"teen_m":115,"teen_f":81,"adult_m":270,"adult_f":175,"senior_m":12,"senior_f":13,"total":821,"flow":"HIGH"},{"date":"2025-12-09","gate":1,"time_slot":"2:00- 2:29 P.M","child_m":71,"child_f":55,"teen_m":111,"teen_f":72,"adult_m":252,"adult_f":149,"senior_m":10,"senior_f":11,"total":731,"flow":"HIGH"},{"date":"2025-12-10","gate":1,"time_slot":"10:00-10:29 A.M","child_m":64,"child_f":64,"teen_m":64,"teen_f":64,"adult_m":64,"adult_f":64,"senior_m":64,"senior_f":64,"total":512,"flow":""},{"date":"2025-12-10","gate":1,"time_slot":"10:30-10:59 A.M","child_m":43,"child_f":43,"teen_m":43,"teen_f":43,"adult_m":43,"adult_f":43,"senior_m":43,"senior_f":43,"total":512,"flow":""},{"date":"2025-12-10","gate":1,"time_slot":"11:00- 11:29 A.M","child_m":59,"child_f":59,"teen_m":59,"teen_f":59,"adult_m":59,"adult_f":59,"senior_m":59,"senior_f":59,"total":512,"flow":""},{"date":"2025-12-10","gate":1,"time_slot":"11:30-11:59 A.M","child_m":63,"child_f":63,"teen_m":63,"teen_f":63,"adult_m":63,"adult_f":63,"senior_m":63,"senior_f":63,"total":512,"flow":""},{"date":"2025-12-10","gate":1,"time_slot":"12:30- 12:59 P.M","child_m":74,"child_f":74,"teen_m":74,"teen_f":74,"adult_m":74,"adult_f":74,"senior_m":74,"senior_f":74,"total":512,"flow":""},{"date":"2025-12-10","gate":1,"time_slot":"1:00- 1:29 P.M","child_m":104,"child_f":104,"teen_m":104,"teen_f":104,"adult_m":104,"adult_f":104,"senior_m":104,"senior_f":104,"total":512,"flow":""},{"date":"2025-12-10","gate":1,"time_slot":"1:30- 1:59 P.M","child_m":87,"child_f":87,"teen_m":87,"teen_f":87,"adult_m":87,"adult_f":87,"senior_m":87,"senior_f":87,"total":512,"flow":""},{"date":"2025-12-10","gate":1,"time_slot":"2:00- 2:29 P.M","child_m":54,"child_f":54,"teen_m":54,"teen_f":54,"adult_m":54,"adult_f":54,"senior_m":54,"senior_f":54,"total":512,"flow":""},{"date":"2025-12-11","gate":1,"time_slot":"10:00-10:29 A.M","child_m":73,"child_f":25,"teen_m":14,"teen_f":31,"adult_m":46,"adult_f":28,"senior_m":3,"senior_f":1,"total":221,"flow":"LOW"},{"date":"2025-12-11","gate":1,"time_slot":"10:30-10:59 A.M","child_m":32,"child_f":23,"teen_m":75,"teen_f":53,"adult_m":208,"adult_f":116,"senior_m":8,"senior_f":7,"total":522,"flow":"HIGH"},{"date":"2025-12-11","gate":1,"time_slot":"11:00- 11:29 A.M","child_m":40,"child_f":33,"teen_m":57,"teen_f":62,"adult_m":178,"adult_f":112,"senior_m":20,"senior_f":8,"total":510,"flow":"HIGH"},{"date":"2025-12-11","gate":1,"time_slot":"11:30-11:59 A.M","child_m":89,"child_f":82,"teen_m":47,"teen_f":50,"adult_m":160,"adult_f":130,"senior_m":12,"senior_f":8,"total":578,"flow":"HIGH"},{"date":"2025-12-11","gate":1,"time_slot":"12:30- 12:59 P.M","child_m":76,"child_f":52,"teen_m":65,"teen_f":52,"adult_m":267,"adult_f":173,"senior_m":12,"senior_f":11,"total":708,"flow":"HIGH"},{"date":"2025-12-11","gate":1,"time_slot":"1:00- 1:29 P.M","child_m":74,"child_f":51,"teen_m":112,"teen_f":98,"adult_m":294,"adult_f":190,"senior_m":8,"senior_f":21,"total":848,"flow":"HIGH"},{"date":"2025-12-11","gate":1,"time_slot":"1:30- 1:59 P.M","child_m":49,"child_f":63,"teen_m":86,"teen_f":91,"adult_m":280,"adult_f":181,"senior_m":11,"senior_f":17,"total":778,"flow":"HIGH"},{"date":"2025-12-11","gate":1,"time_slot":"2:00- 2:29 P.M","child_m":153,"child_f":72,"teen_m":66,"teen_f":63,"adult_m":305,"adult_f":211,"senior_m":13,"senior_f":22,"total":905,"flow":"HIGH"},{"date":"2025-12-13","gate":1,"time_slot":"10:00-10:29 A.M","child_m":125,"child_f":68,"teen_m":63,"teen_f":44,"adult_m":85,"adult_f":77,"senior_m":3,"senior_f":4,"total":469,"flow":"LOW"},{"date":"2025-12-13","gate":1,"time_slot":"10:30-10:59 A.M","child_m":207,"child_f":138,"teen_m":115,"teen_f":144,"adult_m":221,"adult_f":109,"senior_m":6,"senior_f":6,"total":946,"flow":"HIGH"},{"date":"2025-12-13","gate":1,"time_slot":"11:00- 11:29 A.M","child_m":296,"child_f":172,"teen_m":75,"teen_f":181,"adult_m":273,"adult_f":208,"senior_m":10,"senior_f":12,"total":1227,"flow":"HIGH"},{"date":"2025-12-13","gate":1,"time_slot":"11:30-11:59 A.M","child_m":344,"child_f":194,"teen_m":182,"teen_f":214,"adult_m":339,"adult_f":227,"senior_m":15,"senior_f":13,"total":1528,"flow":"HIGH"},{"date":"2025-12-13","gate":1,"time_slot":"12:30- 12:59 P.M","child_m":340,"child_f":293,"teen_m":121,"teen_f":130,"adult_m":322,"adult_f":238,"senior_m":3,"senior_f":11,"total":1458,"flow":"HIGH"},{"date":"2025-12-13","gate":1,"time_slot":"1:00- 1:29 P.M","child_m":283,"child_f":173,"teen_m":149,"teen_f":138,"adult_m":267,"adult_f":155,"senior_m":16,"senior_f":11,"total":1192,"flow":"HIGH"},{"date":"2025-12-13","gate":1,"time_slot":"1:30- 1:59 P.M","child_m":234,"child_f":204,"teen_m":84,"teen_f":189,"adult_m":387,"adult_f":323,"senior_m":22,"senior_f":18,"total":1461,"flow":"HIGH"},{"date":"2025-12-13","gate":1,"time_slot":"2:00- 2:29 P.M","child_m":270,"child_f":238,"teen_m":141,"teen_f":127,"adult_m":431,"adult_f":375,"senior_m":16,"senior_f":22,"total":1620,"flow":"HIGH"},{"date":"2025-12-14","gate":1,"time_slot":"10:00-10:29 A.M","child_m":88,"child_f":77,"teen_m":48,"teen_f":24,"adult_m":101,"adult_f":66,"senior_m":10,"senior_f":9,"total":423,"flow":"LOW"},{"date":"2025-12-14","gate":1,"time_slot":"10:30-10:59 A.M","child_m":181,"child_f":184,"teen_m":124,"teen_f":86,"adult_m":219,"adult_f":153,"senior_m":12,"senior_f":12,"total":971,"flow":"HIGH"},{"date":"2025-12-14","gate":1,"time_slot":"11:00- 11:29 A.M","child_m":322,"child_f":222,"teen_m":143,"teen_f":173,"adult_m":336,"adult_f":210,"senior_m":13,"senior_f":20,"total":1439,"flow":"HIGH"},{"date":"2025-12-14","gate":1,"time_slot":"11:30-11:59 A.M","child_m":289,"child_f":204,"teen_m":109,"teen_f":160,"adult_m":214,"adult_f":271,"senior_m":32,"senior_f":42,"total":1321,"flow":"HIGH"},{"date":"2025-12-14","gate":1,"time_slot":"12:30- 12:59 P.M","child_m":274,"child_f":224,"teen_m":106,"teen_f":135,"adult_m":433,"adult_f":330,"senior_m":23,"senior_f":39,"total":1564,"flow":"HIGH"},{"date":"2025-12-14","gate":1,"time_slot":"1:00- 1:29 P.M","child_m":464,"child_f":324,"teen_m":198,"teen_f":261,"adult_m":602,"adult_f":579,"senior_m":42,"senior_f":68,"total":2538,"flow":"HIGH"},{"date":"2025-12-14","gate":1,"time_slot":"1:30- 1:59 P.M","child_m":363,"child_f":232,"teen_m":153,"teen_f":170,"adult_m":530,"adult_f":455,"senior_m":25,"senior_f":40,"total":1968,"flow":"HIGH"},{"date":"2025-12-14","gate":1,"time_slot":"2:00- 2:29 P.M","child_m":306,"child_f":234,"teen_m":188,"teen_f":203,"adult_m":590,"adult_f":477,"senior_m":2,"senior_f":51,"total":2051,"flow":"HIGH"}];
+
+const DATES = [...new Set(RAW.map(r=>r.date))].sort();
+let charts={}, chartType='bar';
+const CD = {
+  plugins:{ legend:{labels:{color:'#475569',font:{family:'Sora',size:11}}}, tooltip:{backgroundColor:'#1e293b',borderColor:'#334155',borderWidth:1,titleColor:'#f8fafc',bodyColor:'#94a3b8'}},
+  scales:{ x:{ticks:{color:'#94a3b8',font:{family:'Space Mono',size:10}},grid:{color:'rgba(0,0,0,0.05)'}}, y:{ticks:{color:'#94a3b8',font:{family:'Space Mono',size:10}},grid:{color:'rgba(0,0,0,0.05)'}} }
+};
+
+function fmt(n){return n.toLocaleString('en-IN');}
+function pct(a,t){return t?Math.round(a/t*100)+'%':'0%';}
+function getFiltered(){const d=document.getElementById('dateFilter').value;return d==='all'?RAW:RAW.filter(r=>r.date===d);}
+function mk(id,cfg){if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id).getContext('2d'),cfg);}
+
+function updateOverview(data){
+  const total=data.reduce((s,r)=>s+r.total,0);
+  document.getElementById('kpi-total').textContent=fmt(total);
+  document.getElementById('kpi-total-sub').textContent=`${data.length} time slots`;
+  const byDay={};data.forEach(r=>{byDay[r.date]=(byDay[r.date]||0)+r.total;});
+  const peakDay=Object.entries(byDay).sort((a,b)=>b[1]-a[1])[0];
+  if(peakDay){document.getElementById('kpi-peak').textContent=fmt(peakDay[1]);document.getElementById('kpi-peak-sub').textContent=peakDay[0].slice(5);}
+  const nD=Object.keys(byDay).length;
+  document.getElementById('kpi-avg').textContent=nD?fmt(Math.round(total/nD)):'—';
+  document.getElementById('kpi-avg-sub').textContent=`across ${nD} day${nD!==1?'s':''}`;
+  const high=data.filter(r=>r.flow==='HIGH').length;
+  document.getElementById('kpi-high').textContent=data.length?Math.round(high/data.length*100)+'%':'—';
+  document.getElementById('kpi-high-sub').textContent=`${high} of ${data.length} slots`;
+  const peak=data.reduce((b,r)=>r.total>b.total?r:b,{total:0,time_slot:'—'});
+  document.getElementById('kpi-slot').textContent=peak.time_slot.split('-')[0].trim().replace(/\s+[AP]\.M/,'');
+  document.getElementById('kpi-slot-sub').textContent=fmt(peak.total)+' visitors';
+
+  const labels=DATES.filter(d=>byDay[d]!==undefined).map(d=>d.slice(5));
+  const vals=DATES.filter(d=>byDay[d]!==undefined).map(d=>byDay[d]);
+  mk('c-daily',{type:chartType,data:{labels,datasets:[{label:'Visitors',data:vals,backgroundColor:'rgba(59,130,246,0.15)',borderColor:'#3b82f6',borderWidth:2.5,borderRadius:6,tension:.4,fill:chartType==='line',pointBackgroundColor:'#2563eb',pointRadius:4}]},options:{...CD,responsive:true}});
+
+  const fH=data.filter(r=>r.flow==='HIGH').length,fL=data.filter(r=>r.flow==='LOW').length,fO=data.length-fH-fL;
+  mk('c-flow-pie',{type:'doughnut',data:{labels:['HIGH','LOW','Other'],datasets:[{data:[fH,fL,fO],backgroundColor:['rgba(59,130,246,.75)','rgba(16,185,129,.75)','rgba(148,163,184,.5)'],borderColor:['#3b82f6','#10b981','#94a3b8'],borderWidth:2}]},options:{responsive:true,cutout:'65%',plugins:{...CD.plugins,legend:{position:'bottom',labels:{color:'#475569',font:{family:'Sora',size:11},padding:14}}}}});
+
+  const ch=data.reduce((s,r)=>s+r.child_m+r.child_f,0),te=data.reduce((s,r)=>s+r.teen_m+r.teen_f,0),ad=data.reduce((s,r)=>s+r.adult_m+r.adult_f,0),se=data.reduce((s,r)=>s+r.senior_m+r.senior_f,0);
+  mk('c-age-pie',{type:'doughnut',data:{labels:['Child','Teen','Adult','Senior'],datasets:[{data:[ch,te,ad,se],backgroundColor:['rgba(245,158,11,.75)','rgba(16,185,129,.75)','rgba(59,130,246,.75)','rgba(139,92,246,.75)'],borderColor:['#f59e0b','#10b981','#3b82f6','#8b5cf6'],borderWidth:2}]},options:{responsive:true,cutout:'58%',plugins:{...CD.plugins,legend:{position:'bottom',labels:{color:'#475569',font:{family:'Sora',size:11},padding:12}}}}});
+
+  const m=data.reduce((s,r)=>s+r.child_m+r.teen_m+r.adult_m+r.senior_m,0),f=data.reduce((s,r)=>s+r.child_f+r.teen_f+r.adult_f+r.senior_f,0);
+  mk('c-gender-bar',{type:'bar',data:{labels:['Male','Female'],datasets:[{label:'Visitors',data:[m,f],backgroundColor:['rgba(59,130,246,.6)','rgba(236,72,153,.6)'],borderColor:['#3b82f6','#ec4899'],borderWidth:2,borderRadius:10}]},options:{...CD,responsive:true,plugins:{...CD.plugins,legend:{display:false}}}});
+
+  const slotMap={};data.forEach(r=>{const k=r.time_slot.trim();slotMap[k]=(slotMap[k]||0)+r.total;});
+  mk('c-slot',{type:chartType,data:{labels:Object.keys(slotMap).map(s=>s.split('-')[0].trim()),datasets:[{label:'Visitors',data:Object.values(slotMap),backgroundColor:'rgba(139,92,246,.15)',borderColor:'#8b5cf6',borderWidth:2.5,borderRadius:5,tension:.4,fill:chartType==='line',pointBackgroundColor:'#7c3aed',pointRadius:4}]},options:{...CD,responsive:true}});
+}
+
+function updateAge(data){
+  const total=data.reduce((s,r)=>s+r.total,0);
+  const ch=data.reduce((s,r)=>s+r.child_m+r.child_f,0);
+  const te=data.reduce((s,r)=>s+r.teen_m+r.teen_f,0);
+  const ad=data.reduce((s,r)=>s+r.adult_m+r.adult_f,0);
+  const se=data.reduce((s,r)=>s+r.senior_m+r.senior_f,0);
+  document.getElementById('age-child-total').textContent=fmt(ch);document.getElementById('age-child-pct').textContent=pct(ch,total)+' of total';
+  document.getElementById('age-teen-total').textContent=fmt(te);document.getElementById('age-teen-pct').textContent=pct(te,total)+' of total';
+  document.getElementById('age-adult-total').textContent=fmt(ad);document.getElementById('age-adult-pct').textContent=pct(ad,total)+' of total';
+  document.getElementById('age-senior-total').textContent=fmt(se);document.getElementById('age-senior-pct').textContent=pct(se,total)+' of total';
+
+  const dDates=DATES.filter(d=>data.some(r=>r.date===d));
+  const dL=dDates.map(d=>d.slice(5));
+  const dA=(k)=>dDates.map(d=>data.filter(r=>r.date===d).reduce((s,r)=>s+r[k+'_m']+r[k+'_f'],0));
+
+  mk('c-age-trend',{type:chartType,data:{labels:dL,datasets:[
+    {label:'Child', data:dA('child'), borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.1)',borderWidth:2,tension:.4,fill:false,pointRadius:3,pointBackgroundColor:'#f59e0b'},
+    {label:'Teen',  data:dA('teen'),  borderColor:'#10b981',backgroundColor:'rgba(16,185,129,.1)', borderWidth:2,tension:.4,fill:false,pointRadius:3,pointBackgroundColor:'#10b981'},
+    {label:'Adult', data:dA('adult'), borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,.1)', borderWidth:2,tension:.4,fill:false,pointRadius:3,pointBackgroundColor:'#3b82f6'},
+    {label:'Senior',data:dA('senior'),borderColor:'#8b5cf6',backgroundColor:'rgba(139,92,246,.1)', borderWidth:2,tension:.4,fill:false,pointRadius:3,pointBackgroundColor:'#8b5cf6'}
+  ]},options:{...CD,responsive:true}});
+
+  mk('c-age-stacked',{type:'bar',data:{labels:dL,datasets:[
+    {label:'Child', data:dA('child'), backgroundColor:'rgba(245,158,11,.75)',stack:'s'},
+    {label:'Teen',  data:dA('teen'),  backgroundColor:'rgba(16,185,129,.75)', stack:'s'},
+    {label:'Adult', data:dA('adult'), backgroundColor:'rgba(59,130,246,.7)',  stack:'s'},
+    {label:'Senior',data:dA('senior'),backgroundColor:'rgba(139,92,246,.75)',stack:'s'}
+  ]},options:{...CD,responsive:true,scales:{x:{...CD.scales.x,stacked:true},y:{...CD.scales.y,stacked:true}}}});
+
+  const slots=[...new Set(data.map(r=>r.time_slot.trim()))];
+  const sL=slots.map(s=>s.split('-')[0].trim());
+  const sA=(k)=>slots.map(s=>data.filter(r=>r.time_slot.trim()===s).reduce((a,r)=>a+r[k+'_m']+r[k+'_f'],0));
+  mk('c-age-slot',{type:'bar',data:{labels:sL,datasets:[
+    {label:'Child', data:sA('child'), backgroundColor:'rgba(245,158,11,.7)', stack:'s',borderRadius:3},
+    {label:'Teen',  data:sA('teen'),  backgroundColor:'rgba(16,185,129,.7)', stack:'s',borderRadius:3},
+    {label:'Adult', data:sA('adult'), backgroundColor:'rgba(59,130,246,.65)',stack:'s',borderRadius:3},
+    {label:'Senior',data:sA('senior'),backgroundColor:'rgba(139,92,246,.7)', stack:'s',borderRadius:3}
+  ]},options:{...CD,responsive:true,scales:{x:{...CD.scales.x,stacked:true},y:{...CD.scales.y,stacked:true}}}});
+
+  mk('c-age-donut',{type:'doughnut',data:{labels:['Child','Teen','Adult','Senior'],datasets:[{data:[ch,te,ad,se],backgroundColor:['rgba(245,158,11,.8)','rgba(16,185,129,.8)','rgba(59,130,246,.75)','rgba(139,92,246,.8)'],borderColor:['#f59e0b','#10b981','#3b82f6','#8b5cf6'],borderWidth:2}]},options:{responsive:true,cutout:'60%',plugins:{...CD.plugins,legend:{position:'bottom',labels:{color:'#475569',font:{family:'Sora',size:11},padding:12}}}}});
+
+  const tbody=document.getElementById('age-day-tbody');tbody.innerHTML='';
+  DATES.filter(d=>data.some(r=>r.date===d)).forEach(d=>{
+    const rows=data.filter(r=>r.date===d);
+    const c=rows.reduce((s,r)=>s+r.child_m+r.child_f,0);
+    const t=rows.reduce((s,r)=>s+r.teen_m+r.teen_f,0);
+    const a=rows.reduce((s,r)=>s+r.adult_m+r.adult_f,0);
+    const s=rows.reduce((s,r)=>s+r.senior_m+r.senior_f,0);
+    const tot=rows.reduce((s,r)=>s+r.total,0);
+    const top=[['Child',c,'#f59e0b','#fffbeb'],['Teen',t,'#10b981','#ecfdf5'],['Adult',a,'#3b82f6','#eff6ff'],['Senior',s,'#8b5cf6','#f5f3ff']].sort((x,y)=>y[1]-x[1])[0];
+    tbody.innerHTML+=`<tr>
+      <td style="font-family:'Space Mono',monospace;font-size:.72rem;color:#64748b">${d}</td>
+      <td style="color:#d97706;font-family:'Space Mono',monospace;font-weight:700">${fmt(c)}</td>
+      <td style="color:#059669;font-family:'Space Mono',monospace;font-weight:700">${fmt(t)}</td>
+      <td style="color:#2563eb;font-family:'Space Mono',monospace;font-weight:700">${fmt(a)}</td>
+      <td style="color:#7c3aed;font-family:'Space Mono',monospace;font-weight:700">${fmt(s)}</td>
+      <td style="font-weight:700;font-family:'Space Mono',monospace">${fmt(tot)}</td>
+      <td><span class="chip" style="background:${top[3]};color:${top[2]};border:1.5px solid ${top[2]}44">${top[0]}</span></td>
+    </tr>`;
+  });
+}
+
+function updateGender(data){
+  const totalM=data.reduce((s,r)=>s+r.child_m+r.teen_m+r.adult_m+r.senior_m,0);
+  const totalF=data.reduce((s,r)=>s+r.child_f+r.teen_f+r.adult_f+r.senior_f,0);
+  const total=totalM+totalF;
+  document.getElementById('gen-male-total').textContent=fmt(totalM);document.getElementById('gen-male-pct').textContent=pct(totalM,total)+' of total';
+  document.getElementById('gen-female-total').textContent=fmt(totalF);document.getElementById('gen-female-pct').textContent=pct(totalF,total)+' of total';
+
+  const byM={},byF={};
+  data.forEach(r=>{byM[r.date]=(byM[r.date]||0)+r.child_m+r.teen_m+r.adult_m+r.senior_m;byF[r.date]=(byF[r.date]||0)+r.child_f+r.teen_f+r.adult_f+r.senior_f;});
+  const pmD=Object.entries(byM).sort((a,b)=>b[1]-a[1])[0];
+  const pfD=Object.entries(byF).sort((a,b)=>b[1]-a[1])[0];
+  if(pmD){document.getElementById('gen-peak-m').textContent=fmt(pmD[1]);document.getElementById('gen-peak-m-sub').textContent=pmD[0].slice(5);}
+  if(pfD){document.getElementById('gen-peak-f').textContent=fmt(pfD[1]);document.getElementById('gen-peak-f-sub').textContent=pfD[0].slice(5);}
+
+  const mP=total?totalM/total*100:50;
+  document.getElementById('gen-bar-m').style.width=mP+'%';
+  document.getElementById('gen-bar-f').style.width=(100-mP)+'%';
+  document.getElementById('gen-m-label').textContent=fmt(totalM)+' ('+Math.round(mP)+'%)';
+  document.getElementById('gen-f-label').textContent=fmt(totalF)+' ('+Math.round(100-mP)+'%)';
+  document.getElementById('gen-ratio-label').textContent=`M:F = ${totalF?(totalM/totalF).toFixed(2):'—'}:1`;
+
+  const dDates=DATES.filter(d=>data.some(r=>r.date===d));
+  const dL=dDates.map(d=>d.slice(5));
+  const mByD=dDates.map(d=>data.filter(r=>r.date===d).reduce((s,r)=>s+r.child_m+r.teen_m+r.adult_m+r.senior_m,0));
+  const fByD=dDates.map(d=>data.filter(r=>r.date===d).reduce((s,r)=>s+r.child_f+r.teen_f+r.adult_f+r.senior_f,0));
+  mk('c-gender-daily',{type:chartType,data:{labels:dL,datasets:[
+    {label:'Male',  data:mByD,backgroundColor:'rgba(59,130,246,.4)', borderColor:'#3b82f6',borderWidth:2,borderRadius:5,tension:.4,pointRadius:3,pointBackgroundColor:'#3b82f6'},
+    {label:'Female',data:fByD,backgroundColor:'rgba(236,72,153,.4)',borderColor:'#ec4899',borderWidth:2,borderRadius:5,tension:.4,pointRadius:3,pointBackgroundColor:'#ec4899'}
+  ]},options:{...CD,responsive:true}});
+
+  const slots=[...new Set(data.map(r=>r.time_slot.trim()))];
+  const sL=slots.map(s=>s.split('-')[0].trim());
+  const sM=slots.map(s=>data.filter(r=>r.time_slot.trim()===s).reduce((a,r)=>a+r.child_m+r.teen_m+r.adult_m+r.senior_m,0));
+  const sF=slots.map(s=>data.filter(r=>r.time_slot.trim()===s).reduce((a,r)=>a+r.child_f+r.teen_f+r.adult_f+r.senior_f,0));
+  mk('c-gender-slot',{type:'bar',data:{labels:sL,datasets:[
+    {label:'Male',  data:sM,backgroundColor:'rgba(59,130,246,.6)', borderColor:'#3b82f6',borderWidth:1.5,borderRadius:3,stack:'s'},
+    {label:'Female',data:sF,backgroundColor:'rgba(236,72,153,.55)',borderColor:'#ec4899',borderWidth:1.5,borderRadius:3,stack:'s'}
+  ]},options:{...CD,responsive:true,scales:{x:{...CD.scales.x,stacked:true},y:{...CD.scales.y,stacked:true}}}});
+
+  // pyramid
+  const ageGroups=[['Child','child'],['Teen','teen'],['Adult','adult'],['Senior','senior']];
+  const maxV=Math.max(...ageGroups.map(([,k])=>Math.max(data.reduce((s,r)=>s+r[k+'_m'],0),data.reduce((s,r)=>s+r[k+'_f'],0))));
+  const pEl=document.getElementById('pyramid');pEl.innerHTML='';
+  ageGroups.forEach(([label,key])=>{
+    const m=data.reduce((s,r)=>s+r[key+'_m'],0),f=data.reduce((s,r)=>s+r[key+'_f'],0);
+    const mW=Math.round(m/maxV*48),fW=Math.round(f/maxV*48);
+    pEl.innerHTML+=`<div class="pyramid-row">
+      <div class="pyramid-label">${label}</div>
+      <div class="pyramid-track">
+        <div style="flex:1;display:flex;justify-content:flex-end"><div class="pyramid-left" style="width:${mW}%">${fmt(m)}</div></div>
+        <div class="pyramid-center"></div>
+        <div style="flex:1"><div class="pyramid-right" style="width:${fW}%">${fmt(f)}</div></div>
+      </div>
+    </div>`;
+  });
+
+  const agL=['Child','Teen','Adult','Senior'];
+  const agM=[data.reduce((s,r)=>s+r.child_m,0),data.reduce((s,r)=>s+r.teen_m,0),data.reduce((s,r)=>s+r.adult_m,0),data.reduce((s,r)=>s+r.senior_m,0)];
+  const agF=[data.reduce((s,r)=>s+r.child_f,0),data.reduce((s,r)=>s+r.teen_f,0),data.reduce((s,r)=>s+r.adult_f,0),data.reduce((s,r)=>s+r.senior_f,0)];
+  mk('c-age-gender',{type:'bar',data:{labels:agL,datasets:[
+    {label:'Male',  data:agM,backgroundColor:'rgba(59,130,246,.6)', borderColor:'#3b82f6',borderWidth:1.5,borderRadius:5},
+    {label:'Female',data:agF,backgroundColor:'rgba(236,72,153,.55)',borderColor:'#ec4899',borderWidth:1.5,borderRadius:5}
+  ]},options:{...CD,responsive:true}});
+
+  const tbody=document.getElementById('gender-day-tbody');tbody.innerHTML='';
+  DATES.filter(d=>data.some(r=>r.date===d)).forEach(d=>{
+    const rows=data.filter(r=>r.date===d);
+    const m=rows.reduce((s,r)=>s+r.child_m+r.teen_m+r.adult_m+r.senior_m,0);
+    const f=rows.reduce((s,r)=>s+r.child_f+r.teen_f+r.adult_f+r.senior_f,0);
+    const tot=m+f;const mP=tot?Math.round(m/tot*100):0;
+    const dom=m>f?['Male','#3b82f6','#eff6ff']:['Female','#ec4899','#fdf2f8'];
+    tbody.innerHTML+=`<tr>
+      <td style="font-family:'Space Mono',monospace;font-size:.72rem;color:#64748b">${d}</td>
+      <td style="color:#2563eb;font-family:'Space Mono',monospace;font-weight:700">${fmt(m)}</td>
+      <td style="color:#db2777;font-family:'Space Mono',monospace;font-weight:700">${fmt(f)}</td>
+      <td style="font-weight:700;font-family:'Space Mono',monospace">${fmt(tot)}</td>
+      <td style="color:#2563eb;font-weight:600">${mP}%</td>
+      <td style="color:#db2777;font-weight:600">${100-mP}%</td>
+      <td><span class="chip" style="background:${dom[2]};color:${dom[1]};border:1.5px solid ${dom[1]}55">${dom[0]}</span></td>
+    </tr>`;
+  });
+}
+
+function updateFlow(data){
+  const high=data.filter(r=>r.flow==='HIGH').length,low=data.filter(r=>r.flow==='LOW').length;
+  document.getElementById('flow-high-count').textContent=high;document.getElementById('flow-high-sub').textContent=pct(high,data.length)+' of slots';
+  document.getElementById('flow-low-count').textContent=low;document.getElementById('flow-low-sub').textContent=pct(low,data.length)+' of slots';
+  const peak=data.reduce((b,r)=>r.total>b.total?r:b,{total:0,time_slot:'—'});
+  document.getElementById('flow-peak-slot').textContent=peak.time_slot.split('-')[0].trim().replace(/\s+[AP]\.M/,'');
+  document.getElementById('flow-peak-slot-sub').textContent=fmt(peak.total)+' visitors';
+
+  const sT={},sC={};data.forEach(r=>{const k=r.time_slot.trim().split('-')[0].trim();sT[k]=(sT[k]||0)+r.total;sC[k]=(sC[k]||0)+1;});
+  mk('c-hourly',{type:'line',data:{labels:Object.keys(sT),datasets:[{label:'Avg Visitors',data:Object.keys(sT).map(k=>Math.round(sT[k]/sC[k])),borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.12)',borderWidth:2.5,fill:true,tension:.4,pointBackgroundColor:'#d97706',pointRadius:5}]},options:{...CD,responsive:true}});
+
+  const slotMap={};data.forEach(r=>{const k=r.time_slot.trim();slotMap[k]=(slotMap[k]||0)+r.total;});
+  mk('c-slot2',{type:chartType,data:{labels:Object.keys(slotMap).map(s=>s.split('-')[0].trim()),datasets:[{label:'Visitors',data:Object.values(slotMap),backgroundColor:'rgba(59,130,246,.15)',borderColor:'#3b82f6',borderWidth:2.5,borderRadius:5,tension:.4,fill:chartType==='line',pointRadius:4,pointBackgroundColor:'#2563eb'}]},options:{...CD,responsive:true}});
+
+  const dDates=DATES.filter(d=>data.some(r=>r.date===d));
+  const dL=dDates.map(d=>d.slice(5));
+  mk('c-flow-daily',{type:'bar',data:{labels:dL,datasets:[
+    {label:'HIGH',data:dDates.map(d=>data.filter(r=>r.date===d&&r.flow==='HIGH').reduce((s,r)=>s+r.total,0)),backgroundColor:'rgba(59,130,246,.65)',borderColor:'#3b82f6',borderWidth:1.5,stack:'s',borderRadius:4},
+    {label:'LOW', data:dDates.map(d=>data.filter(r=>r.date===d&&r.flow==='LOW').reduce((s,r)=>s+r.total,0)), backgroundColor:'rgba(16,185,129,.65)',borderColor:'#10b981',borderWidth:1.5,stack:'s',borderRadius:4}
+  ]},options:{...CD,responsive:true,scales:{x:{...CD.scales.x,stacked:true},y:{...CD.scales.y,stacked:true}}}});
+
+  const slotsU=[...new Set(data.map(r=>r.time_slot.trim()))];
+  mk('c-flow-slot',{type:'bar',data:{labels:slotsU.map(s=>s.split('-')[0].trim()),datasets:[
+    {label:'HIGH',data:slotsU.map(s=>data.filter(r=>r.time_slot.trim()===s&&r.flow==='HIGH').reduce((a,r)=>a+r.total,0)),backgroundColor:'rgba(59,130,246,.6)', borderColor:'#3b82f6',borderWidth:1.5,borderRadius:3,stack:'s'},
+    {label:'LOW', data:slotsU.map(s=>data.filter(r=>r.time_slot.trim()===s&&r.flow==='LOW').reduce((a,r)=>a+r.total,0)), backgroundColor:'rgba(16,185,129,.6)',borderColor:'#10b981',borderWidth:1.5,borderRadius:3,stack:'s'}
+  ]},options:{...CD,responsive:true,scales:{x:{...CD.scales.x,stacked:true},y:{...CD.scales.y,stacked:true}}}});
+}
+
+function updateTable(data){
+  const tbody=document.getElementById('tableBody');tbody.innerHTML='';
+  const maxT=Math.max(...data.map(r=>r.total));
+  [...data].sort((a,b)=>a.date.localeCompare(b.date)).forEach(r=>{
+    const p=Math.round(r.total/maxT*100);
+    const badge=r.flow==='HIGH'?`<span class="badge badge-high">HIGH</span>`:r.flow==='LOW'?`<span class="badge badge-low">LOW</span>`:`<span style="color:#94a3b8;font-size:.7rem">—</span>`;
+    tbody.innerHTML+=`<tr>
+      <td style="font-family:'Space Mono',monospace;font-size:.72rem;color:#64748b">${r.date}</td>
+      <td style="font-size:.77rem;color:#1e293b">${r.time_slot}</td>
+      <td style="color:#d97706;font-weight:600">${r.child_m}</td><td style="color:#d97706;font-weight:600">${r.child_f}</td>
+      <td style="color:#059669;font-weight:600">${r.teen_m}</td><td style="color:#059669;font-weight:600">${r.teen_f}</td>
+      <td style="color:#2563eb;font-weight:600">${r.adult_m}</td><td style="color:#2563eb;font-weight:600">${r.adult_f}</td>
+      <td style="color:#7c3aed;font-weight:600">${r.senior_m}</td><td style="color:#7c3aed;font-weight:600">${r.senior_f}</td>
+      <td style="font-family:'Space Mono',monospace;font-weight:700;color:#1e293b">
+        ${fmt(r.total)}
+        <div class="flow-bar"><div class="flow-fill" style="width:${p}%;background:${r.flow==='HIGH'?'#3b82f6':'#10b981'}"></div></div>
+      </td>
+      <td>${badge}</td>
+    </tr>`;
+  });
+}
+
+function updateAll(){const d=getFiltered();updateOverview(d);updateAge(d);updateGender(d);updateFlow(d);updateTable(d);}
+
+function showTab(name,btn){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+  setTimeout(()=>updateAll(),10);
+}
+function setChartType(type,btn){
+  chartType=type;
+  document.querySelectorAll('.controls button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');updateAll();
+}
+
+// Init
+const sel=document.getElementById('dateFilter');
+DATES.forEach(d=>{const o=document.createElement('option');o.value=d;o.textContent=new Date(d+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',month:'short',day:'numeric'});sel.appendChild(o);});
+document.getElementById('grandTotal').textContent=fmt(RAW.reduce((s,r)=>s+r.total,0));
+updateAll();
+</script>
+</body>
+</html>
